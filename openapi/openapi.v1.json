@@ -648,7 +648,8 @@
       "ApiKeyCreateRequest": {
         "type": "object",
         "required": [
-          "name"
+          "name",
+          "scopes"
         ],
         "properties": {
           "name": {
@@ -663,7 +664,7 @@
               "test"
             ],
             "default": "live",
-            "description": "Key mode. 'test' mints a sk_test_ key that never spends credits, places real calls, or sends WhatsApp messages."
+            "description": "Key mode. 'test' mints a sk_test_ key that never spends credits, places real calls, or sends WhatsApp messages. Test keys also never read workspace data: reads return empty lists or sample objects with test_mode: true."
           },
           "rate_limit_per_min": {
             "type": "integer",
@@ -676,7 +677,8 @@
             "items": {
               "type": "string"
             },
-            "description": "Scopes to grant. Omit or pass [] for full access (requires an admin caller). A key can only mint keys with scopes it already holds."
+            "minItems": 1,
+            "description": "Scopes to grant (required, non-empty). Pass [\"*\"] to grant full access explicitly. Unknown scopes are rejected. A key can only mint keys with scopes it already holds."
           },
           "expires_at": {
             "type": [
@@ -1548,10 +1550,9 @@
             "type": "string",
             "enum": [
               "exotel",
-              "plivo",
               "twilio"
             ],
-            "description": "Carrier to provision on."
+            "description": "exotel for indian numbers, twilio for international."
           }
         }
       },
@@ -2684,7 +2685,7 @@
             "$ref": "#/components/responses/InternalError"
           }
         },
-        "description": "Revokes an active API key immediately by default. Pass `permanent=true` to permanently delete an active, expired, or revoked key record from the workspace.",
+        "description": "Revokes an active API key immediately by default. Pass `permanent=true` to permanently delete an active, expired, or revoked key record from the workspace. An API key caller must already hold every scope of the target key (otherwise 403).",
         "parameters": [
           {
             "$ref": "#/components/parameters/KeyId"
@@ -2958,7 +2959,7 @@
           "Agents"
         ],
         "operationId": "activateInboundAgent",
-        "summary": "Activate inbound agent on DID (demotes sibling inbound agents)",
+        "summary": "Activate inbound agent on DID (demotes sibling inbound agents on the same carrier)",
         "responses": {
           "200": {
             "description": "Success.",

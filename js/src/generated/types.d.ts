@@ -105,7 +105,7 @@ export type ApiKeyCreateRequest = {
   name: string;
   mode?: "live" | "test";
   rate_limit_per_min?: number;
-  scopes?: Array<string>;
+  scopes: Array<string>;
   expires_at?: string | null;
   allowed_ips?: Array<string>;
   default_bot_id?: string;
@@ -311,7 +311,7 @@ export type PhoneNumberList = {
 export type PhoneNumberRequest = {
   direction?: "outbound" | "inbound";
   phone_number_type?: "indian" | "international";
-  carrier?: "exotel" | "plivo" | "twilio";
+  carrier?: "exotel" | "twilio";
 };
 export type PhoneNumberReleaseRequest = {
   direction?: "outbound" | "inbound";
