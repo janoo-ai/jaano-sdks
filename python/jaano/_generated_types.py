@@ -314,7 +314,7 @@ class PhoneNumberList(TypedDict, total=False):
 class PhoneNumberRequest(TypedDict, total=False):
     direction: Literal["outbound", "inbound"]
     phone_number_type: Literal["indian", "international"]
-    carrier: Literal["exotel", "plivo", "twilio"]
+    carrier: Literal["exotel", "twilio"]
 
 class PhoneNumberReleaseRequest(TypedDict, total=False):
     direction: Literal["outbound", "inbound"]
