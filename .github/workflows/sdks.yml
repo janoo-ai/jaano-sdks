@@ -15,9 +15,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a PR cancels its older run; a release or main run is never
+# cut off half way.
 concurrency:
   group: sdk-release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ── Gate 0: never let a secret reach a package ───────────────────────────────
@@ -83,10 +85,14 @@ jobs:
         working-directory: python
         run: python -m unittest discover -s tests -v
 
-      - name: 4a. Pack npm packages (dry run) and check contents
+      # These exact tarballs are what publish-npm uploads, so npm gets the
+      # files that were tested here, not a fresh checkout.
+      - name: 4a. Pack npm packages and list their contents
         run: |
-          (cd js && npm pack --dry-run)
-          (cd widget && npm pack --dry-run)
+          mkdir -p npm-dist
+          (cd js && npm pack --pack-destination ../npm-dist)
+          (cd widget && npm pack --pack-destination ../npm-dist)
+          for t in npm-dist/*.tgz; do echo "== $t"; tar -tzf "$t"; done
 
       - name: 4b. Build & check Python wheel and sdist
         working-directory: python
@@ -94,6 +100,13 @@ jobs:
           python -m pip install --upgrade build twine
           python -m build
           python -m twine check dist/*
+
+      - name: Upload npm tarballs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: npm-dist
+          path: npm-dist/*.tgz
+          retention-days: 7
 
       - name: Upload Python distributions
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -129,23 +142,25 @@ jobs:
       contents: read
       id-token: write # npm provenance attestation
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: npm-dist
+          path: npm-dist/
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           registry-url: "https://registry.npmjs.org"
 
+      # Publishes the tarballs built and checked in "verify".
       - name: Publish @jaano-sdk/js
-        working-directory: js
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance --access public
+        run: npm publish npm-dist/jaano-sdk-js-*.tgz --provenance --access public
 
       - name: Publish @jaano-sdk/widget
-        working-directory: widget
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance --access public
+        run: npm publish npm-dist/jaano-sdk-widget-*.tgz --provenance --access public
 
   # ── Stage 4b: PyPI via OIDC Trusted Publishing (no long-lived token) ────────
   publish-pypi:
